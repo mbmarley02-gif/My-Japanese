@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>My Japanese</title>
+<style>
+:root{--bg:#101722;--card:#172331;--ink:#f4f7fb;--mut:#a9b7c7;--acc:#247d91;--mark:#d8b96b55;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 80px)}
+input,textarea,button{font:inherit;border:0;border-radius:10px;padding:10px 12px;background:var(--card);color:var(--ink)}
+input,textarea{width:100%;margin:6px 0}
+button{background:var(--acc);color:#fff;font-weight:600}
+button.s{background:var(--card);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.video{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.video>*{width:100%;height:100%;border:0}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:8px 0}
+.ja{font-family:"Hiragino Mincho ProN",serif;font-size:27px;line-height:2.05;color:#f7f8fb}
+#now{min-height:120px;text-align:center}
+.w{background:linear-gradient(transparent 68%,var(--mark) 68%)}
+.en{color:#e8c98b}.romaji-line{display:block;color:#9fc5ff;font-size:12px;line-height:1.2;letter-spacing:.015em;margin-top:1px}.furigana{color:#72dfe0;font:10px/1.1 -apple-system,sans-serif}.subtitle-stack{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%}.subtitle-stack .ja{text-align:center}.subtitle-stack .en{text-align:center;font-size:16px}.subtitle-stack .romaji-line{text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:var(--bg)}
+nav button{flex:1}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:4px 16px calc(env(safe-area-inset-bottom) + 16px);box-shadow:0 -6px 30px #0006;z-index:2}
+#sheet button.s{background:var(--bg)}
+#note{white-space:pre-wrap}
+a{color:inherit;margin-right:14px;display:inline-block;padding:6px 0}
+.t{display:inline-flex;flex-direction:column;align-items:center;vertical-align:top;margin:0 2px 3px;background:none;max-width:100%}.t ruby{ruby-position:over;ruby-align:center}.t rt{font:10px/1.1 -apple-system,sans-serif;color:#61d6d9;letter-spacing:0}.t b{font-size:27px;line-height:1.5;font-weight:400;border-bottom:2px solid transparent}.t.current b{border-bottom-color:#d8b96b}
+#ytw{position:absolute;inset:0}#ytw iframe,#player{width:100%;height:100%;border:0}#vf{position:absolute;inset:0;object-fit:contain;background:#000}.btn{background:var(--card);border-radius:10px;padding:10px 12px;font-weight:600}
+.subcontrols{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.subcontrols button.active{background:var(--acc);color:#fff;outline:2px solid var(--acc)}
+.subcontrols select{width:auto;margin:0;min-width:92px}
+#now{position:absolute;z-index:5;left:50%;bottom:3.5%;transform:translateX(-50%);width:min(94%,900px);height:auto;min-height:0;max-height:58%;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:8px 12px;text-align:center;background:linear-gradient(180deg,rgba(8,14,22,.72),rgba(8,14,22,.88));border:1px solid rgba(255,255,255,.12);border-radius:12px;box-shadow:0 3px 18px #0008;pointer-events:auto}
+#now .ja{overflow-wrap:anywhere;width:100%;text-align:center;font-size:clamp(18px,3.4vw,29px);line-height:1.8}
+#now .en{font-size:clamp(12px,2vw,16px);line-height:1.35;text-align:center}
+.line-meta{font-size:12px;color:var(--mut);text-align:left}#enrich:disabled{opacity:.65;cursor:progress}
+.line-card{cursor:pointer}
+.line-card:active{opacity:.75}
+#lines .card{margin:6px 0}
+button:disabled{opacity:.55}
+
+/* Viewing layout and subtitles */
+body{padding-top:env(safe-area-inset-top)}
+.video{position:sticky;top:env(safe-area-inset-top);z-index:3;margin:0 -12px 8px;border-radius:0;aspect-ratio:16/9;max-height:75dvh}
+.ja{font-family:"Hiragino Sans",-apple-system,sans-serif;color:#fff;font-size:20px;line-height:1.9;overflow-wrap:anywhere}
+.ja rt,.furigana{color:#72dfe0;font:400 max(9px,.52em)/1.1 -apple-system,sans-serif}
+.w{background:none;text-decoration:underline;text-decoration-color:#72dfe066;text-underline-offset:4px;cursor:pointer}
+.subtitle-stack{gap:0;text-align:center}
+.subtitle-stack .romaji-line{font-size:13px;line-height:1.3;color:#a9ccff;margin:0}
+.subtitle-stack .en{font-size:14px;line-height:1.3;color:#e8c98b}
+.subtitle-stack .missing{color:#a9b7c7;font-style:italic;font-size:11px}
+#now{position:absolute;z-index:5;left:50%;bottom:4px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 12px);max-height:44%;overflow-y:auto;padding:1px 8px 3px;border-radius:8px;background:rgba(0,0,0,.5);text-shadow:0 1px 2px #000,0 0 3px #000;--fit:1}
+.video.paused #now{bottom:40px}
+#now .ja{font-size:calc(clamp(16px,2.6vw,30px)*var(--fit));line-height:1.75}
+#now .romaji-line{font-size:calc(clamp(10px,1.5vw,16px)*var(--fit))}
+#now .en{font-size:calc(clamp(12px,1.7vw,18px)*var(--fit))}
+#now .missing{font-size:10px}
+nav{z-index:4}#sheet{z-index:10}
+@media (orientation:landscape) and (max-height:500px){
+ .video{position:relative;top:0;height:100dvh;max-height:100dvh;aspect-ratio:auto;margin:0 -12px 8px}
+ body:has(#watch:not([hidden])) nav{display:none}
+}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<section id="watch">
+<div class="video"><div id="ytw"><div id="player"></div></div><video id="vf" controls playsinline hidden></video><div id="now" hidden></div></div>
+<div class="row" style="flex-wrap:nowrap"><input id="url" placeholder="Paste a YouTube link"><button id="load">Load</button></div>
+<div class="row"><label class="btn">Open video file<input type="file" id="pick" accept="video/*" hidden></label><label class="btn">Add subtitles (JA + EN)<input type="file" id="subf" multiple hidden></label></div>
+<div class="subcontrols" aria-label="Subtitle display mode">
+  <button class="active" data-mode="learning">Learning</button>
+  <button class="s" data-mode="japanese">Japanese</button>
+  <button class="s" data-mode="immersion">Immersion</button>
+</div>
+<div class="subcontrols" aria-label="Subtitle playback controls">
+  <button class="s" id="prevline">◀ Previous</button><button id="replayline">↻ Replay line</button><button class="s" id="nextline">Next ▶</button>
+  <label class="btn" style="display:flex;align-items:center;gap:6px">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+</div>
+
+<div class="line-meta" id="linehint">Choose a subtitle line below to jump to that scene.</div>
+<div class="row"><button id="ai">Make subtitles</button><button class="s" id="enrich">Add furigana + romaji</button><button class="s" id="manual">Paste transcript</button></div>
+<div class="line-meta">Pick the Japanese and English SRT files together (or one at a time, in either order), then tap Add furigana + romaji. Turn your phone sideways for a full-screen view. Automatic full-video transcription is disabled because it can overload mobile Safari.</div>
+<div id="paste" hidden><textarea id="tx" rows="6" placeholder="0:01&#10;こんにちは"></textarea><button id="usetx">Use transcript</button></div>
+<div id="lines"></div>
+</section>
+<section id="words" hidden></section>
+<section id="settings" hidden>
+<div class="card">Free Gemini key from aistudio.google.com/apikey. It is saved only on this phone.<input id="key" type="password"><button id="savekey">Save key</button></div>
+<div class="card">Backup of your words and subtitles<textarea id="bk" rows="4"></textarea><div class="row"><button id="backup">Copy backup</button><button class="s" id="restore">Restore from box</button></div></div>
+</section>
+<nav><button data-tab="watch">Watch</button><button class="s" data-tab="words">Words</button><button class="s" data-tab="settings">Settings</button></nav>
+<div id="sheet" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const idb=new Promise((ok,no)=>{const o=indexedDB.open('jp',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onsuccess=()=>ok(o.result);o.onerror=no});
+const tx=(m,f)=>idb.then(d=>f(d.transaction('kv',m).objectStore('kv')));
+const put=(k,v)=>{if(k==='videos')return tx('readwrite',o=>o.put(v,k));try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Could not save. Storage may be full.')}};
+let videos=get('videos',{}),words=get('words',[]),key=get('key','');
+tx('readonly',o=>{const q=o.get('videos');q.onsuccess=()=>{if(q.result){videos=q.result;if(vid)renderLineWindow();}}}).catch(()=>{});
+let player,ready=false,vid='',cur=-1,last=-1,item;
+function onYouTubeIframeAPIReady(){ready=true}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('ja',{granularity:'word'}):null;
+const tappable=s=>seg?[...seg.segment(s)].map(p=>p.isWordLike&&/[ぁ-んァ-ヶ一-龯々]/.test(p.segment)?`<span class="w">${esc(p.segment)}</span>`:esc(p.segment)).join(''):`<span class="w">${esc(s)}</span>`;
+const lines=()=>videos[vid]?.lines||[];
+// Persist imported subtitle lines consistently in memory and IndexedDB.
+function saveLines(id, L){
+  videos[id]={...(videos[id]||{}),lines:L};
+  put('videos',videos);
+  if(id===vid){cur=-1;last=-1;hideNow();renderLineWindow();}
+}
+const secs=s=>String(s).split(':').reduce((a,n)=>a*60+ +n,0);
+const idFrom=u=>(u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)||[])[1];
+
+const files={},vf=$('#vf');let yt;
+const local={getCurrentTime:()=>vf.currentTime,getDuration:()=>vf.duration||0,pauseVideo:()=>vf.pause(),playVideo:()=>vf.play(),seekTo:t=>vf.currentTime=t};
+function openVideo(id,t=0){
+  const isFile=id.startsWith('file:'),f=files[id];
+  if(isFile&&!f){show('watch');return alert('Open that video file again first.')}
+  if(!isFile&&!ready)return alert('The player is still loading. Try again in a moment.');
+  vid=id;show('watch');draw();scrollTo(0,0);
+  vf.defaultPlaybackRate=+$('#speed').value;
+  $('#ytw').hidden=isFile;vf.hidden=!isFile;
+  if(isFile){
+    yt?.pauseVideo?.();player=local;
+    if(vf.dataset.id!==id){vf.dataset.id=id;vf.src=f.url+(t?'#t='+t:'')}else vf.currentTime=t;
+    vf.play().catch(()=>{});return;
+  }
+  vf.pause();
+  if(yt)yt.loadVideoById(id,t);
+  else yt=new YT.Player('player',{videoId:id,playerVars:{playsinline:1,rel:0,start:Math.floor(t)},events:{onStateChange:()=>yt.setPlaybackRate?.(+$('#speed').value)}});
+  player=yt;
+}
+async function upload(f){
+  const base='https://generativelanguage.googleapis.com/';
+  const st=await fetch(base+'upload/v1beta/files',{method:'POST',headers:{'x-goog-api-key':key,'X-Goog-Upload-Protocol':'resumable','X-Goog-Upload-Command':'start','X-Goog-Upload-Header-Content-Length':f.size,'X-Goog-Upload-Header-Content-Type':f.type,'Content-Type':'application/json'},body:'{"file":{"display_name":"video"}}'});
+  const url=st.headers.get('x-goog-upload-url');if(!url)throw new Error('Upload could not start.');
+  let file=(await(await fetch(url,{method:'POST',headers:{'X-Goog-Upload-Offset':'0','X-Goog-Upload-Command':'upload, finalize'},body:f})).json()).file;
+  while(file.state==='PROCESSING'){
+    await new Promise(ok=>setTimeout(ok,5000));
+    file=await(await fetch(base+'v1beta/'+file.name,{headers:{'x-goog-api-key':key}})).json();
+  }
+  if(file.state!=='ACTIVE')throw new Error('Google could not read this video.');
+  return{mime_type:file.mimeType,file_uri:file.uri};
+}
+let subtitleMode=get('subtitleMode','learning');
+const hasKanji=t=>/[一-龯々〆]/.test(t);
+function rubyKanji(surface,reading){
+  const read=hira(reading||'');
+  if(!hasKanji(surface)||!read)return esc(surface);
+  const ruby=(w,r)=>`<ruby>${esc(w)}<rt class="furigana">${esc(r)}</rt></ruby>`;
+  // Kana already in the word anchors the reading, so furigana sits only over kanji.
+  const parts=surface.match(/[一-龯々〆]+|[^一-龯々〆]+/g);
+  const found=read.match(new RegExp('^'+parts.map(p=>hasKanji(p)?'(.+?)':hira(p).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('')+'$'));
+  if(!found)return ruby(surface,read);
+  let n=1;return parts.map(p=>hasKanji(p)?ruby(p,found[n++]):esc(p)).join('');
+}
+const PUNCT={'。':'.','、':',','？':'?','！':'!','「':'“','」':'”','…':'…','?':'?','!':'!','.':'.',',':','};
+function parse(l){
+  if(!l.words?.length)return{ja:tappable(l.ja),rom:''};
+  let at=0,ja='',rom='';
+  const gap=g=>{ja+=tappable(g);for(const c of g)if(PUNCT[c])rom=c==='「'?rom+' '+PUNCT[c]:rom.trimEnd()+PUNCT[c]};
+  for(const p of l.words){
+    const i=p.w?l.ja.indexOf(p.w,at):-1;if(i<0)continue;
+    gap(l.ja.slice(at,i));at=i+p.w.length;
+    if(!/[ぁ-ゖァ-ヺ一-龯々〆]/.test(p.w)){gap(p.w);if(!PUNCT[p.w])rom+=' '+p.w;continue;}
+    ja+=`<span class="w" data-w="${esc(p.w)}">${subtitleMode==='immersion'?esc(p.w):rubyKanji(p.w,p.k)}</span>`;
+    if(p.r)rom+=(rom&&!rom.endsWith('“')?' ':'')+p.r;
+  }
+  gap(l.ja.slice(at));
+  return{ja,rom:rom.trim()};
+}
+function sub(l){
+  const{ja,rom}=parse(l);
+  const r=subtitleMode!=='immersion'&&rom?`<div class="romaji-line">${esc(rom)}</div>`:'';
+  const en=subtitleMode!=='learning'?'':l.en?`<div class="en">${esc(l.en)}</div>`:'<div class="en missing">No English translation for this line</div>';
+  return `<div class="subtitle-stack"><div class="ja">${ja}</div>${r}${en}</div>`;
+}
+function fitNow(){
+  const n=$('#now');if(n.hidden)return;
+  let f=1;n.style.setProperty('--fit',f);
+  const limit=$('.video').clientHeight*.34;
+  while(n.offsetHeight>limit&&f>.76){f-=.06;n.style.setProperty('--fit',f)}
+}
+function showNow(l){const n=$('#now');n.innerHTML=sub(l);n.hidden=false;fitNow();n.scrollTop=0}
+function hideNow(){$('#now').hidden=true;$('#now').textContent=''}
+addEventListener('resize',fitNow);
+function renderLineWindow(){
+  const L=lines();
+  if(!L.length){$('#lines').innerHTML='';return;}
+  // Keep only a small window in the DOM. Rendering an entire episode at once
+  // can exhaust memory and force iPhone Safari to reload.
+  const centre=cur>=0?cur:Math.max(0,last), start=Math.max(0,Math.min(L.length-24,centre-8)), end=Math.min(L.length,start+24);
+  let html=`<div class="line-meta">Showing subtitles ${start+1}–${end} of ${L.length}. Use Previous / Next to move through the episode.</div>`;
+  for(let i=start;i<end;i++)html+=`<div class="card line-card" data-i="${i}"><div class="line-meta">${timeLabel(L[i].t)}</div>${sub(L[i])}</div>`;
+  $('#lines').innerHTML=html;
+}
+function setMode(mode){
+  subtitleMode=mode;put('subtitleMode',mode);
+  document.querySelectorAll('[data-mode]').forEach(b=>{b.className=b.dataset.mode===mode?'active':'s'});
+  const L=lines();if(cur>=0&&L[cur])showNow(L[cur]);
+  renderLineWindow();
+}
+function timeLabel(t){const n=Math.max(0,Number(t)||0),m=Math.floor(n/60),s=Math.floor(n%60);return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`}
+function draw(){
+  cur=-1;last=-1;
+  hideNow();
+  setMode(subtitleMode);
+}
+function seekLine(i,play=true){
+  const L=lines();if(!L.length)return;
+  i=Math.max(0,Math.min(L.length-1,i));cur=last=i;
+  if(!player?.seekTo)return alert('Load a video first.');
+  player.seekTo(L[i].t,true);
+  if(play)player.playVideo?.();
+  showNow(L[i]);
+  renderLineWindow();
+}
+// A line is visible only between its own start and end times.
+const endOf=(L,i)=>Number.isFinite(L[i].end)?L[i].end:Math.min(L[i+1]?.t??Infinity,L[i].t+6);
+function cueAt(L,t){
+  let lo=0,hi=L.length-1,n=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(L[m].t<=t+.05){n=m;lo=m+1}else hi=m-1}
+  for(let i=n;i>=0&&i>n-5;i--)if(t<endOf(L,i))return{active:i,last:n};
+  return{active:-1,last:n};
+}
+setInterval(()=>{
+  if(!player?.getCurrentTime)return;
+  $('.video').classList.toggle('paused',vid.startsWith('file:')?vf.paused:yt?.getPlayerState?.()===2);
+  const L=lines(),c=cueAt(L,player.getCurrentTime());
+  last=c.last;
+  if(c.active===cur)return;
+  cur=c.active;
+  if(cur<0)hideNow();else{showNow(L[cur]);renderLineWindow();}
+},100);
+
+function forms(w){
+  const a='かがさたなばまらわ',i='きぎしちにびみりい',u='くぐすつぬぶむるう';
+  const last=w.slice(-1),stem=w.slice(0,-1),out=[w,w+'る'];
+  if(stem){
+    for(const row of [a,i]){const n=row.indexOf(last);if(n>=0)out.push(stem+u[n])}
+    if(last==='っ')out.push(stem+'う',stem+'つ',stem+'る');
+    if(last==='ん')out.push(stem+'む',stem+'ぶ',stem+'ぬ');
+    if(last==='い')out.push(stem+'く',stem+'ぐ');
+    out.push(w+'い');
+  }
+  return [...new Set(out)];
+}
+async function define(w){
+  for(const f of forms(w)){
+    const r=await fetch('https://en.wiktionary.org/w/api.php?action=parse&prop=text&redirects=1&format=json&origin=*&page='+encodeURIComponent(f));
+    const html=(await r.json()).parse?.text['*'];if(!html)continue;
+    const root=new DOMParser().parseFromString(html,'text/html').querySelector('.mw-parser-output');
+    let on=false;const defs=[];
+    for(const el of root.children){
+      const h=el.matches('h2')?el:el.querySelector(':scope>h2');
+      if(h){on=h.textContent.trim().startsWith('Japanese');continue}
+      if(on&&el.tagName==='OL')for(const li of el.children){
+        const c=li.cloneNode(true);c.querySelectorAll('ul,dl,ol,style,sup').forEach(x=>x.remove());
+        if(c.textContent.trim())defs.push(c.textContent.trim());
+      }
+    }
+    if(defs.length)return{w:f,def:defs.slice(0,4).join('\n')};
+  }
+  return{w,def:''};
+}
+async function gemini(parts,cfg,model='gemini-flash-latest'){
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}],generationConfig:cfg})});
+  if(r.status===429&&model==='gemini-flash-latest')return gemini(parts,cfg,'gemini-flash-lite-latest');
+  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+  return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+}
+
+function card(x){
+  item=x;
+  const q=encodeURIComponent(x.w),saved=words.some(s=>s.w===x.w);
+  const k=x.w.length>1&&/[るうくぐすつぬぶむい]$/.test(x.w)?x.w.slice(0,-1):x.w;
+  const clips=Object.entries(videos).flatMap(([id,v])=>(v.lines||[]).filter(l=>l.ja.includes(k)).map(l=>({id,...l}))).slice(0,12);
+  $('#sheet').hidden=false;
+  $('#sheet').innerHTML=`<p class="ja">${rubyKanji(x.w,x.k)}</p><div class="en">${esc(x.r)} ${x.lv?'JLPT '+esc(x.lv):''}</div>
+  <div style="white-space:pre-wrap">${esc(x.def||'No dictionary entry found. Try Jisho below.')}</div>
+  <p>${esc(x.ja)}<br><span class="en">${esc(x.en)}</span></p><div id="note">${esc(x.note)}</div>
+  <div class="row"><button data-a="save">${saved?'Remove':'Save word'}</button><button class="s" data-a="explain">Explain with AI</button><button class="s" data-a="say">🔊 Hear</button><button class="s" data-a="close">Close</button></div>
+  <a href="https://jisho.org/search/${q}" target="_blank">Jisho</a><a href="https://youglish.com/pronounce/${q}/japanese" target="_blank">YouGlish clips</a><a href="https://www.immersionkit.com/dictionary?keyword=${q}" target="_blank">Anime examples</a>
+  <p>Clips from your videos</p>${clips.map(c=>`<button class="s card" data-v="${esc(c.id)}" data-t="${c.t}">▶ ${esc(c.ja)}</button>`).join('')||'<span class="en">None yet.</span>'}`;
+}
+$('#sheet').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const x=item,a=b.dataset.a;
+  if(b.dataset.v){$('#sheet').hidden=true;openVideo(b.dataset.v,+b.dataset.t)}
+  if(a==='say')speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(x.w),{lang:'ja-JP'}));
+  if(a==='close')$('#sheet').hidden=true;
+  if(a==='save'){
+    words=words.some(s=>s.w===x.w)?words.filter(s=>s.w!==x.w):[x,...words];
+    put('words',words);card(x);list();
+  }
+  if(a==='explain'){
+    if(!key)return alert('Add your free key in Settings first.');
+    $('#note').textContent='Thinking…';
+    try{
+      x.note=await gemini([{text:`For a Japanese learner, explain "${x.w}" as used in: ${x.ja}\nGive the meaning here, the nuance, how people use it in daily life now, and 2 example sentences with readings and English. Brief, plain text, no markdown.`}]);
+      words=words.map(s=>s.w===x.w?x:s);put('words',words);
+      if(item===x)$('#note').textContent=x.note;
+    }catch(err){$('#note').textContent='Did not work: '+err.message}
+  }
+};
+$('#now').onclick=async e=>{
+  const el=e.target.closest('.w');if(!el)return;
+  player?.pauseVideo?.();
+  const w=el.dataset.w||el.textContent,l=lines()[cur],id=vid;if(!l)return;const p=l.words?.find(p=>p.w===w);
+  if(p&&p.m)return card(words.find(s=>s.w===w)||{w,k:p.k,r:p.r,lv:p.lv,def:p.m||'',ja:l.ja,en:l.en,vid:id,t:l.t});
+  $('#sheet').hidden=false;$('#sheet').innerHTML=`<p class="ja">${esc(w)}</p><p>Looking up…</p>`;
+  let d={w,def:''};try{d=await define(p?.b||w)}catch{}
+  card(words.find(s=>s.w===d.w)||{...d,k:p?.k,r:p?.r,ja:l.ja,en:l.en,vid:id,t:l.t});
+};
+$('#lines').onclick=e=>{
+  const c=e.target.closest('[data-i]');if(!c)return;
+  seekLine(Number(c.dataset.i));scrollTo(0,0);
+};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+$('#replayline').onclick=()=>seekLine(cur>=0?cur:last);
+$('#prevline').onclick=()=>seekLine(cur>=0?cur-1:last);
+$('#nextline').onclick=()=>seekLine((cur>=0?cur:last)+1);
+$('#speed').onchange=e=>{
+  const rate=Number(e.target.value);
+  if(vid.startsWith('file:'))vf.playbackRate=rate;
+  else if(yt?.setPlaybackRate)yt.setPlaybackRate(rate);
+  else alert('Load a video first. YouTube may only support some playback speeds.');
+};
+$('#load').onclick=()=>{const id=idFrom($('#url').value);id?openVideo(id):alert('That does not look like a YouTube link.')};
+$('#ai').onclick=async()=>{
+  if(!vid)return alert('Load a video first.');
+  if(!key)return alert('Add your free key in Settings first.');
+  const id=vid,b=$('#ai'),dur=player.getDuration();
+  if(!dur)return alert('Press play once, then try again.');
+  const total=Math.ceil(dur/600);
+  let k=videos[id]?.parts||0,L=k?videos[id].lines:[];
+  if(k>=total){k=0;L=[]}
+  b.disabled=true;
+  try{
+    let src={file_uri:'https://www.youtube.com/watch?v='+id};
+    if(id.startsWith('file:')){
+      const f=files[id];if(!f)throw new Error('Open the video file again first.');
+      b.textContent='Uploading video…';src=f.src||(f.src=await upload(f.file));
+    }
+    for(;k<total;k++){
+    b.textContent=`Part ${k+1} of ${total}…`;
+    const start=k*600,end=Math.min(Math.ceil(dur),start+600);
+    const out=await gemini([{file_data:src,video_metadata:{start_offset:start+'s',end_offset:end+'s'}},{text:'Make subtitles for all Japanese speech in this video, in short lines. Return a JSON array of {"time":"MM:SS","ja":"exact Japanese","en":"natural English","words":[{"w":"word as written in ja","k":"hiragana reading","r":"romaji","m":"short meaning here","lv":"likely JLPT level or empty"}]}.'}],{responseMimeType:'application/json',mediaResolution:'MEDIA_RESOLUTION_LOW'});
+    const a=JSON.parse(out),base=a.length&&secs(a[0].time)<start?start:0;
+    L=L.concat(a.map(x=>({t:base+secs(x.time),ja:x.ja,en:x.en,words:x.words})));
+    videos[id]={lines:L,parts:k+1};put('videos',videos);
+    if(id===vid)draw();
+    }
+  }catch(err){alert('Stopped: '+err.message+' Tap Make subtitles to continue.')}
+  b.disabled=false;b.textContent='Make subtitles';
+};
+$('#pick').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const id='file:'+f.name+':'+f.size;
+  files[id]={file:f,url:URL.createObjectURL(f)};openVideo(id);
+};
+function timestampSeconds(stamp){const a=stamp.split(':').map(Number);if(a.length===3)return a[0]*3600+a[1]*60+a[2];if(a.length===2)return a[0]*60+a[1];return Number(stamp)||0}
+const JA=/[ぁ-ゖァ-ヺ一-龯々]/;
+async function readText(f){
+  const b=new Uint8Array(await f.arrayBuffer());
+  if(b[0]===255&&b[1]===254)return new TextDecoder('utf-16le').decode(b);
+  if(b[0]===254&&b[1]===255)return new TextDecoder('utf-16be').decode(b);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{}
+  const sj=new TextDecoder('shift_jis').decode(b);
+  return /[ぁ-ゖ]{2}/.test(sj)?sj:new TextDecoder('windows-1252').decode(b);
+}
+function parseSubs(text){
+  const out=[];
+  for(const block of text.replace(/^\uFEFF/,'').replace(/\r/g,'').split(/\n[ \t]*\n+/)){
+    const rows=block.split('\n'),i=rows.findIndex(x=>x.includes('-->'));if(i<0)continue;
+    const body=rows.slice(i+1).map(r=>r.replace(/<[^>]*>|\{[^}]*\}/g,'').trim()).filter(Boolean);
+    const [a,b]=rows[i].split('-->').map(x=>timestampSeconds(x.trim().split(/\s+/)[0].replace(',','.')));
+    if(body.length)out.push({t:a,end:b,rows:body});
+  }
+  return out;
+}
+// Splits one file into Japanese cues and English cues (handles two-language files).
+function splitSubs(cues){
+  const isJa=cues.filter(c=>c.rows.some(r=>JA.test(r))).length>cues.length*.3;
+  const both=c=>c.rows.some(r=>JA.test(r))&&c.rows.some(r=>!JA.test(r)&&/[A-Za-z]{2}/.test(r));
+  const bilingual=isJa&&cues.filter(both).length>cues.length*.5;
+  const make=(c,rows)=>({t:c.t,end:c.end,text:rows.join(' ')});
+  if(!isJa)return{ja:[],en:cues.map(c=>make(c,c.rows))};
+  if(!bilingual)return{ja:cues.map(c=>make(c,c.rows)),en:[]};
+  const pick=(c,want)=>c.rows.filter(r=>JA.test(r)===want);
+  return{ja:cues.filter(c=>pick(c,true).length).map(c=>make(c,pick(c,true))),en:cues.filter(c=>pick(c,false).length).map(c=>make(c,pick(c,false)))};
+}
+// English is attached only where its time range really overlaps the Japanese line.
+function pairEnglish(L,E){
+  const sorted=[...E].sort((a,b)=>a.t-b.t),texts=new Set(E.map(e=>e.text));
+  let from=0,paired=0;
+  for(let i=0;i<L.length;i++){
+    const l=L[i],end=endOf(L,i),hit=[];
+    while(from<sorted.length&&sorted[from].end<l.t-30)from++;
+    for(let k=from;k<sorted.length&&sorted[k].t<end;k++){
+      const e=sorted[k],o=Math.min(end,e.end)-Math.max(l.t,e.t);
+      if(o>0&&o>=.5*Math.min(end-l.t,e.end-e.t))hit.push(e.text);
+    }
+    if(hit.length){l.en=[...new Set(hit)].join(' ');paired++}
+    else if(texts.has(l.en))l.en=''; // an earlier, wrongly timed match from this same file
+  }
+  return paired;
+}
+$('#subf').onchange=async e=>{
+  const picked=[...e.target.files];e.target.value='';if(!picked.length)return;
+  if(!vid)return alert('Open a video first.');
+  const id=vid;let ja=[],en=[];
+  for(const f of picked){const s=splitSubs(parseSubs(await readText(f)));ja=ja.concat(s.ja);en=en.concat(s.en)}
+  if(!ja.length&&!en.length)return alert('No SRT or VTT subtitle lines found.');
+  ja.sort((a,b)=>a.t-b.t);
+  const old=videos[id]?.lines||[],pending=en.length?en:videos[id]?.en||[];
+  let L=old;
+  if(ja.length){
+    const known=new Map(old.map(l=>[l.ja+'|'+Math.round(l.t),l]));
+    L=ja.map(x=>{const k=known.get(x.text+'|'+Math.round(x.t));return{t:x.t,end:x.end,ja:x.text,en:'',...(k?.words&&{words:k.words,v:k.v})}});
+    pairEnglish(L,old.flatMap((l,i)=>l.en?[{t:l.t,end:endOf(old,i),text:l.en}]:[]));
+  }
+  const paired=pairEnglish(L,pending);
+  videos[id]={...videos[id],lines:L,...(en.length&&{en})};
+  saveLines(id,L);
+  const missing=L.filter(l=>!l.en).length;
+  if(!L.length)return alert('English saved. Now add the Japanese subtitle file.');
+  alert(`${L.length} Japanese lines. ${L.length-missing} have English, ${missing} are missing it.`+(pending.length&&paired<L.length*.5?' Few timestamps matched: check that both files are for this exact video release.':''));
+};
+const lib=()=>import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0');
+const M=Object.fromEntries('あa いi うu えe おo かka きki くku けke こko さsa しshi すsu せse そso たta ちchi つtsu てte とto なna にni ぬnu ねne のno はha ひhi ふfu へhe ほho まma みmi むmu めme もmo やya ゆyu よyo らra りri るru れre ろro わwa をo んn がga ぎgi ぐgu げge ごgo ざza じji ずzu ぜze ぞzo だda ぢji づzu でde どdo ばba びbi ぶbu べbe ぼbo ぱpa ぴpi ぷpu ぺpe ぽpo ぁa ぃi ぅu ぇe ぉo'.split(' ').map(x=>[x[0],x.slice(1)]));
+const hira=t=>t.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+const COMBO=Object.fromEntries('ふぁfa ふぃfi ふぇfe ふぉfo てぃti でぃdi でゅdyu とぅtu どぅdu うぃwi うぇwe うぉwo しぇshe じぇje ちぇche つぁtsa ゔぁva ゔぃvi ゔぇve ゔぉvo'.split(' ').map(x=>[x.slice(0,2),x.slice(2)]));
+function romaji(h){
+  let out='',dbl=false;
+  for(let i=0;i<h.length;i++){
+    if(h[i]==='っ'){dbl=true;continue}
+    if(h[i]==='ー'){out+=out.slice(-1);continue}
+    let x=COMBO[h.slice(i,i+2)];
+    if(x)i++;
+    else{
+      x=h[i]==='ゔ'?'vu':M[h[i]]??h[i];
+      const v={'ゃ':'a','ゅ':'u','ょ':'o'}[h[i+1]];
+      if(v){x=x.slice(0,-1)+(/(sh|ch|j)i$/.test(x)?'':'y')+v;i++}
+      if(h[i]==='ん'&&/^[あいうえおやゆよ]/.test(h.slice(i+1)))x="n'";
+    }
+    if(dbl){x=(x.startsWith('ch')?'t':x[0])+x;dbl=false}
+    out+=x;
+  }
+  return out;
+}
+// Joins verb and adjective endings (行っ+た) so readings are romanised as one word.
+function groupTokens(tokens){
+  const out=[];
+  for(const x of tokens){
+    const w=x.surface_form,k=hira(x.reading&&x.reading!=='*'?x.reading:w),prev=out[out.length-1];
+    const join=prev&&prev.head&&(
+      (x.pos==='助動詞'&&!/特殊・(ダ|デス)/.test(x.conjugated_type||''))||
+      (x.pos_detail_1==='接続助詞'&&/^(て|で|ば|ちゃ|じゃ)$/.test(w))||
+      (x.pos==='動詞'&&x.pos_detail_1==='接尾'));
+    if(join){prev.w+=w;prev.k+=k;continue}
+    out.push({w,k,head:/^(動詞|形容詞|助動詞)$/.test(x.pos),particle:x.pos==='助詞',b:x.basic_form&&x.basic_form!=='*'?x.basic_form:w,sym:x.pos==='記号'});
+  }
+  return out.filter(p=>!p.sym&&p.w.trim()).map(p=>{
+    const r=p.particle&&p.w==='は'?'wa':p.particle&&p.w==='へ'?'e':/^(こんにちは|こんばんは)$/.test(p.k)?romaji(p.k.slice(0,-1)+'わ'):romaji(p.k);
+    return{w:p.w,k:p.k,r,m:'',...(p.b!==p.w&&p.head&&{b:p.b})};
+  });
+}
+let tk;
+function tokenizer(){
+  if(tk)return tk;
+  tk=new Promise((ok,no)=>{
+    const base='https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/';
+    const existing=document.querySelector('script[data-kuromoji]');
+    const build=()=>kuromoji.builder({dicPath:base+'dict/'}).build((e,t)=>e?no(e):ok(t));
+    if(window.kuromoji){build();return;}
+    const sc=document.createElement('script');
+    sc.dataset.kuromoji='1';sc.src=base+'build/kuromoji.js';
+    sc.onload=build;sc.onerror=()=>no(new Error('Could not load the Japanese reading dictionary. Check your connection and try again.'));
+    document.head.appendChild(sc);
+  }).catch(e=>{tk=null;throw e;});
+  return tk;
+}
+function makeReadingWorker(){
+  const source = `
+    let tokenizer=null;
+    const M=${JSON.stringify(M)},COMBO=${JSON.stringify(COMBO)};
+    const hira=${hira.toString()};
+    ${romaji.toString()}
+    ${groupTokens.toString()}
+    // kuromoji 0.1.2 collapses "https://" to "https:/" in dictionary addresses; repair it.
+    const open=XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open=function(m,u,...r){return open.call(this,m,String(u).replace(/^https:\\/(?!\\/)/,'https://'),...r)};
+    self.onmessage=e=>{const d=e.data;if(d.type==='init'){try{importScripts('https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js');kuromoji.builder({dicPath:'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/'}).build((err,t)=>{if(err){self.postMessage({type:'error',message:err.message||String(err)});return}tokenizer=t;self.postMessage({type:'ready'})})}catch(err){self.postMessage({type:'error',message:err.message||String(err)})}}else if(d.type==='batch'&&tokenizer){try{const results=d.lines.map(line=>groupTokens(tokenizer.tokenize(line)));self.postMessage({type:'batch',start:d.start,results})}catch(err){self.postMessage({type:'error',message:err.message||String(err)})}}};`;
+  const blob=new Blob([source],{type:'text/javascript'});
+  const url=URL.createObjectURL(blob);
+  const worker=new Worker(url);
+  worker.addEventListener('error',()=>URL.revokeObjectURL(url),{once:true});
+  return {worker,url};
+}
+async function enrich(id,b){
+  const L=videos[id].lines;
+  const pending=[];
+  for(let i=0;i<L.length;i++)if(!L[i].words?.length||(L[i].v!==2&&L[i].words.every(p=>!p.m)))pending.push(i);
+  if(!pending.length){if(id===vid)renderLineWindow();return;}
+  b.textContent='Starting Japanese reading helper…';
+  const {worker,url}=makeReadingWorker();
+  try{
+    await new Promise((resolve,reject)=>{
+      let cursor=0,done=0;
+      const finish=()=>{worker.terminate();URL.revokeObjectURL(url);resolve()};
+      worker.onmessage=e=>{
+        const d=e.data;
+        if(d.type==='error'){worker.terminate();URL.revokeObjectURL(url);reject(new Error(d.message));return;}
+        if(d.type==='ready'){
+          b.textContent='Preparing Japanese readings…';
+          const send=()=>{
+            if(cursor>=pending.length){finish();return;}
+            const ids=pending.slice(cursor,cursor+10);cursor+=ids.length;
+            worker.postMessage({type:'batch',start:ids[0],lines:ids.map(i=>L[i].ja)});
+          };
+          worker._send=send;send();
+        }else if(d.type==='batch'){
+          for(let j=0;j<d.results.length;j++){L[pending[done+j]].words=d.results[j];L[pending[done+j]].v=2;}
+          done+=d.results.length;
+          if(done%100<10)put('videos',videos);
+          b.textContent=`Adding readings ${done}/${pending.length}…`;
+          if(id===vid)renderLineWindow();
+          if(done>=pending.length)finish();else setTimeout(()=>worker._send?.(),0);
+        }
+      };
+      worker.onerror=e=>{worker.terminate();URL.revokeObjectURL(url);reject(new Error('The reading helper could not run in Safari. Please try again in Safari rather than the Home Screen shortcut.'));};
+      worker.postMessage({type:'init'});
+    });
+  }catch(e){throw e;}
+  put('videos',videos);
+  if(id===vid){if(cur>=0&&L[cur]){showNow(L[cur]);}renderLineWindow();}
+}
+$('#enrich').onclick=async()=>{
+  if(!lines().length)return alert('Import a Japanese subtitle file first.');
+  const b=$('#enrich');b.disabled=true;
+  try{await enrich(vid,b);alert('Furigana and romaji have been added. Choose Learning mode to see them.')}
+  catch(e){alert('Could not add furigana and romaji: '+(e?.message||e))}
+  finally{b.disabled=false;b.textContent='Add furigana + romaji';}
+};
+
+$('#manual').onclick=()=>$('#paste').hidden=!$('#paste').hidden;
+$('#usetx').onclick=()=>{
+  const L=[];
+  for(const raw of $('#tx').value.split('\n')){
+    const s=raw.trim(),m=s.match(/^((?:\d+:)?\d{1,2}:\d{2})\s*(.*)$/);
+    if(m)L.push({t:secs(m[1]),ja:m[2],en:''});
+    else if(L.length)L[L.length-1].ja+=s;
+  }
+  if(!vid||!L.length)return alert('Load a video, then paste a transcript that includes the times.');
+  saveLines(vid,L);$('#paste').hidden=true;
+};
+function list(){
+  $('#words').innerHTML=(words.length?'<button data-a="review">Review flashcards</button>':'')+(words.map((x,i)=>`<div class="card" data-i="${i}"><span class="ja">${esc(x.w)}</span><div class="en">${esc((x.def||'').split('\n')[0])}</div></div>`).join('')||'<div class="card">No saved words yet. Tap a word in a subtitle to save it.</div>');
+}
+let queue=[];
+function review(back){
+  const x=queue[0];
+  if(!x){list();return alert('All done for now.')}
+  $('#words').innerHTML=`<div class="card" style="text-align:center"><p class="ja">${esc(x.w)}</p>${back?`<p>${esc(x.k)} <span class="en">${esc(x.r)}</span></p><p style="white-space:pre-wrap">${esc(x.def)}</p><p>${esc(x.ja)}<br><span class="en">${esc(x.en)}</span></p><button class="s" data-a="clip">▶ Play the scene</button>`:''}</div><div class="row">${back?'<button class="s" data-a="again">Again</button><button data-a="good">Good</button>':'<button data-a="flip">Show answer</button>'}</div>`;
+}
+$('#words').onclick=e=>{
+  const a=e.target.dataset.a,x=queue[0];
+  if(a==='review'){queue=words.filter(w=>!(w.due>Date.now()));return review()}
+  if(a==='flip')return review(true);
+  if(a==='clip')return openVideo(x.vid,x.t);
+  if(a==='again'||a==='good'){
+    x.step=a==='good'?(x.step||0)+1:0;
+    x.due=x.step?Date.now()+864e5*2**(x.step-1):0;
+    put('words',words);queue.shift();if(a==='again')queue.push(x);
+    return review();
+  }
+  const c=e.target.closest('[data-i]');if(c)card(words[c.dataset.i]);
+};
+function show(t){
+  for(const s of ['watch','words','settings'])$('#'+s).hidden=s!==t;
+  document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.tab===t?'':'s');
+  if(t==='words')list();
+}
+$('nav').onclick=e=>{const t=e.target.dataset.tab;if(t){$('#sheet').hidden=true;show(t)}};
+$('#key').value=key;
+setMode(subtitleMode);
+show('watch');
+$('#savekey').onclick=()=>{key=$('#key').value.trim();put('key',key);alert('Key saved on this phone.')};
+$('#backup').onclick=()=>{$('#bk').value=JSON.stringify({words,videos});navigator.clipboard.writeText($('#bk').value).then(()=>alert('Copied. Paste it into Notes to keep it.'))};
+$('#restore').onclick=()=>{
+  try{const b=JSON.parse($('#bk').value);if(!Array.isArray(b.words)||!b.videos)throw 0;words=b.words;videos=b.videos;put('words',words);put('videos',videos);alert('Restored.')}
+  catch{alert('Paste a complete backup into the box first.')}
+};
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
