@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Japanese — Subtitle Lookup Test</title>
+<style>
+:root{color-scheme:dark;--bg:#101722;--card:#172331;--ink:#f4f7fb;--mut:#a9b7c7;--acc:#247d91}
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,sans-serif}
+main{max-width:760px;margin:auto}h1{font-size:23px}p,.muted{color:var(--mut)}.card{background:var(--card);padding:14px;border-radius:12px;margin:12px 0}
+label{display:block;margin:10px 0 4px}input,button{font:inherit;border:0;border-radius:9px;padding:11px 12px;width:100%}input{background:#0d1520;color:var(--ink)}button{background:var(--acc);color:white;font-weight:650;margin-top:12px}
+button.secondary{background:#263747}.result{border-top:1px solid #405060;padding:12px 0}.status{white-space:pre-wrap;overflow-wrap:anywhere}.small{font-size:13px;color:var(--mut)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1520;padding:12px;border-radius:8px;max-height:260px;overflow:auto}
+</style>
+</head>
+<body><main>
+<h1>My Japanese — Japanese subtitle lookup</h1>
+<p>This is a separate test page. It does not change the main app. It tries the official SubtitleDB core package through jsDelivr instead of the SubtitleDB script CDN that failed on your phone.</p>
+<div class="card">
+<label for="imdb">Bleach series IMDb ID</label><input id="imdb" value="tt0434665">
+<label for="season">Season</label><input id="season" type="number" value="12">
+<label for="episode">Episode</label><input id="episode" type="number" value="7">
+<label for="lang">Subtitle language</label><input id="lang" value="ja">
+<button id="search">Search for Japanese subtitles</button>
+<div id="status" class="status small" aria-live="polite">Ready.</div>
+</div>
+<div id="results" class="card" hidden></div>
+<script type="module">
+const $=s=>document.querySelector(s);
+let client=null, bundle=null;
+const status=t=>$('#status').textContent=t;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('#search').addEventListener('click',async()=>{
+ const b=$('#search');b.disabled=true;$('#results').hidden=true;$('#results').innerHTML='';
+ try{
+  status('Loading the SubtitleDB client from jsDelivr…');
+  const mod=await import('https://cdn.jsdelivr.net/npm/@subtitledb/core@0.5.11/+esm');
+  if(!client)client=mod.createClient({client:'my-japanese/lookup-test'});
+  status('Contacting SubtitleDB for this exact series, season and episode…');
+  const imdb=$('#imdb').value.trim(),season=Number($('#season').value),episode=Number($('#episode').value),lang=$('#lang').value.trim();
+  bundle=await client.byImdb(imdb,{lang,season,episode,limit:100});
+  const items=bundle?.subtitles?.items||bundle?.items||[];
+  const title=bundle?.title?.name||'Title details unavailable';
+  const box=$('#results');box.hidden=false;
+  if(!items.length){box.innerHTML='<b>No matching subtitles returned.</b><p class="small">The service answered successfully, but returned no candidates for this lookup. This is different from a connection error.</p><p class="small">Title: '+esc(title)+'</p>';status('Lookup completed. 0 Japanese subtitle candidates.');return}
+  box.innerHTML='<b>'+items.length+' candidate(s) returned</b><p class="small">'+esc(title)+' · '+esc(lang)+'</p>';
+  items.forEach((item,i)=>{
+   const row=document.createElement('div');row.className='result';
+   const name=document.createElement('div');name.textContent=(i+1)+'. '+(item.release||item.name||item.filename||('Subtitle #'+item.id))+' · '+(item.format||'unknown format')+' · '+(item.cues??'?')+' lines';
+   const load=document.createElement('button');load.className='secondary';load.textContent='Preview this subtitle';
+   const preview=document.createElement('pre');preview.hidden=true;
+   load.addEventListener('click',async()=>{
+    load.disabled=true;load.textContent='Loading subtitle…';
+    try{
+     const data=await client.fetchSubtitleText(item);
+     preview.textContent=String(data?.text||'').slice(0,12000)||'The subtitle download returned no text.';
+     preview.hidden=false;load.textContent='Preview loaded';
+    }catch(e){preview.hidden=false;preview.textContent='Download error: '+(e?.message||String(e));load.textContent='Retry preview';}
+    finally{load.disabled=false}
+   });
+   row.append(name,load,preview);box.append(row);
+  });
+  status('Lookup completed. '+items.length+' candidate(s) returned.');
+ }catch(e){
+  status('Lookup failed: '+(e?.message||String(e))+'\n\nThis test uses jsDelivr for the package and SubtitleDB for the data. It does not prove that subtitles are absent.');
+ }finally{b.disabled=false}
+});
+</script>
+</main></body></html>
