@@ -84,8 +84,8 @@ nav{z-index:4}#sheet{z-index:10}
 
 <div class="row"><button id="linewords">＋ Save words from this line</button><button class="s" id="clearsubs">Clear subtitles</button></div>
 <div class="line-meta" id="linehint">Choose a subtitle line below to jump to that scene.</div>
-<div class="row"><button id="ai">Make subtitles</button><button class="s" id="enrich">Add furigana + romaji</button><button class="s" id="manual">Paste transcript</button></div>
-<div class="line-meta">Pick the Japanese and English SRT files together (or one at a time, in either order), then tap Add furigana + romaji. Turn your phone sideways for a full-screen view. Automatic full-video transcription is disabled because it can overload mobile Safari.</div>
+<div class="row"><button id="local">Translate on phone (no cap)</button><button class="s" id="prep">Add English + words</button><button class="s" id="sync">Fix timing</button><button class="s" id="ai">Make subtitles</button><button class="s" id="enrich">Add furigana + romaji</button><button class="s" id="manual">Paste transcript</button></div>
+<div class="line-meta">New episode: open the video, add its Japanese subtitle file, wait for the furigana message, then tap Translate on phone. If lines are early or late, pause as someone starts a line and tap Fix timing. Turn your phone sideways for full screen.</div>
 <div id="paste" hidden><textarea id="tx" rows="6" placeholder="0:01&#10;こんにちは"></textarea><button id="usetx">Use transcript</button></div>
 <div id="lines"></div>
 </section>
@@ -111,7 +111,7 @@ const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('ja',{gra
 const tappable=s=>seg?[...seg.segment(s)].map(p=>p.isWordLike&&/[ぁ-んァ-ヶ一-龯々]/.test(p.segment)?`<span class="w">${esc(p.segment)}</span>`:esc(p.segment)).join(''):`<span class="w">${esc(s)}</span>`;
 // Once a study file is loaded, leftover lines without English are an older subtitle set: hide them.
 function oneSet(L){
-  if(L.filter(l=>l.v&&l.en).length<50)return L;
+  if(L.filter(l=>l.v&&l.en&&l.words?.some(p=>p.m)).length<50)return L;
   return L.filter(l=>l.en);
 }
 const seen=new WeakMap();
@@ -279,7 +279,7 @@ async function define(w){
 }
 async function gemini(parts,cfg,model='gemini-flash-latest'){
   const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}],generationConfig:cfg})});
-  if(r.status===429&&model==='gemini-flash-latest')return gemini(parts,cfg,'gemini-flash-lite-latest');
+  if([404,429,503].includes(r.status)&&model==='gemini-flash-latest')return gemini(parts,cfg,'gemini-flash-lite-latest');
   const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
   return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
 }
@@ -326,24 +326,27 @@ function lineWords(){
   const entry=p=>({w:p.w,k:p.k,r:p.r,lv:p.lv,def:p.m||'',ja:l.ja,en:l.en,vid,t:l.t});
   const paint=()=>{
     $('#sheet').hidden=false;
-    $('#sheet').innerHTML=`<p>${esc(l.ja)}<br><span class="en">${esc(l.en)}</span></p>`+W.map((p,n)=>`<div class="row" style="flex-wrap:nowrap;align-items:center"><button class="s" data-open="${n}" style="flex:1;text-align:left"><b>${esc(p.w)}</b> ${esc(p.k)}<br><span class="en">${esc(p.m||'Tap to look up')}</span></button><button data-keep="${n}">${words.some(s=>s.w===p.w)?'Saved ✓':'Save'}</button></div>`).join('')+'<div class="row"><button class="s" data-a="close">Close</button></div>';
+    $('#sheet').innerHTML=`<p>${esc(l.ja)}<br><span class="en">${esc(l.en)}</span></p>`+W.map((p,n)=>`<div class="row" style="flex-wrap:nowrap;align-items:center"><button class="s" data-open="${n}" style="flex:1;text-align:left"><b>${esc(p.w)}</b> ${esc(p.k)}${p.b?' → '+esc(p.b):''}<br><span class="en">${esc(p.m||'Tap to look up')}</span></button><button data-keep="${n}">${words.some(s=>s.w===p.w)?'Saved ✓':'Save'}</button></div>`).join('')+'<div class="row"><button class="s" data-a="close">Close</button></div>';
     $('#sheet').querySelectorAll('[data-keep]').forEach(b=>b.onclick=async ev=>{
       ev.stopPropagation();const p=W[b.dataset.keep];
       if(words.some(s=>s.w===p.w))words=words.filter(s=>s.w!==p.w);
       else{
         const x=entry(p);
-        if(!x.def){b.textContent='…';try{x.def=(await define(p.w)).def}catch{}}
+        if(!x.def){b.textContent='…';try{x.def=(await define(p.b||p.w)).def}catch{}}
         words=[x,...words.filter(s=>s.w!==x.w)];
       }
       put('words',words);list();paint();
     });
     $('#sheet').querySelectorAll('[data-open]').forEach(b=>b.onclick=async ev=>{
       ev.stopPropagation();const p=W[b.dataset.open],x=entry(p);
-      if(!x.def)try{x.def=(await define(p.w)).def}catch{}
+      if(!x.def)try{x.def=(await define(p.b||p.w)).def}catch{}
       card(words.find(s=>s.w===p.w)||x);
     });
   };
+  W=W.map(p=>({...p}));
+  const run=++sheetRun;
   paint();
+  W.forEach(p=>{if(!p.m)define(p.b||p.w).then(d=>{p.m=d.def;if(run===sheetRun&&$('#sheet [data-keep]'))paint()}).catch(()=>{})});
 }
 $('#linewords').onclick=lineWords;
 $('#clearsubs').onclick=()=>{
@@ -454,7 +457,15 @@ function pairEnglish(L,E){
   }
   return paired;
 }
+function align(J,E){
+  const n={},A=J.slice(0,80);
+  for(const a of A)for(const b of E.slice(0,160)){const k=Math.round((a.t-b.t)*2);if(Math.abs(k)<=600)n[k]=(n[k]||0)+1}
+  const [k,c]=Object.entries(n).sort((x,y)=>y[1]-x[1])[0]||[0,0];
+  if(c<A.length*.3||c<=(n[0]||0)*1.5)return E;
+  return E.map(x=>({...x,t:x.t+k/2,...(x.end!=null&&{end:x.end+k/2})}));
+}
 $('#subf').onchange=async e=>{
+  if($('#enrich').disabled){e.target.value='';return alert('Still preparing the last file. Try again when it says it is done.')}
   const picked=[...e.target.files];e.target.value='';if(!picked.length)return;
   if(!vid)return alert('Open a video first.');
   const id=vid;let ja=[],en=[];
@@ -470,6 +481,7 @@ $('#subf').onchange=async e=>{
   for(const f of picked){const s=splitSubs(parseSubs(await readText(f)));ja=ja.concat(s.ja);en=en.concat(s.en)}
   if(!ja.length&&!en.length)return alert('No SRT or VTT subtitle lines found.');
   ja.sort((a,b)=>a.t-b.t);
+  if(en.length)en=align(ja.length?ja:videos[id]?.lines||[],en);
   const old=videos[id]?.lines||[],pending=en.length?en:videos[id]?.en||[];
   let L=old;
   if(ja.length){
@@ -483,6 +495,7 @@ $('#subf').onchange=async e=>{
   const missing=L.filter(l=>!l.en).length;
   if(!L.length)return alert('English saved. Now add the Japanese subtitle file.');
   alert(`${L.length} Japanese lines. ${L.length-missing} have English, ${missing} are missing it.`+(pending.length&&paired<L.length*.5?' Few timestamps matched: check that both files are for this exact video release.':''));
+  $('#enrich').click(); // furigana + romaji, no key or quota
 };
 const lib=()=>import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0');
 const M=Object.fromEntries('あa いi うu えe おo かka きki くku けke こko さsa しshi すsu せse そso たta ちchi つtsu てte とto なna にni ぬnu ねne のno はha ひhi ふfu へhe ほho まma みmi むmu めme もmo やya ゆyu よyo らra りri るru れre ろro わwa をo んn がga ぎgi ぐgu げge ごgo ざza じji ずzu ぜze ぞzo だda ぢji づzu でde どdo ばba びbi ぶbu べbe ぼbo ぱpa ぴpi ぷpu ぺpe ぽpo ぁa ぃi ぅu ぇe ぉo'.split(' ').map(x=>[x[0],x.slice(1)]));
@@ -612,6 +625,81 @@ $('#usetx').onclick=()=>{
   if(!vid||!L.length)return alert('Load a video, then paste a transcript that includes the times.');
   saveLines(vid,L);$('#paste').hidden=true;
 };
+$('#prep').onclick=async()=>{
+  const id=vid,b=$('#prep');
+  if($('#enrich').disabled)return alert('Wait for the furigana message first, then tap again.');
+  if(!lines().length)return alert('Open the video, then add its Japanese subtitle file.');
+  if(!key)return alert('Add your free Gemini key in Settings first.');
+  const L=lines().map(({v,...l})=>l),todo=L.filter(l=>!l.g&&!(l.en&&l.words?.some(p=>p.m)));
+  if(!todo.length)return alert('This episode already has English and word meanings.');
+  b.disabled=true;
+  try{
+    for(let i=0;i<todo.length;i+=30){
+      b.textContent=`Working… ${i} of ${todo.length}`;
+      const part=todo.slice(i,i+30);
+      const out=await gemini([{text:'Consecutive subtitle lines from a Japanese anime. Return a JSON array with one object per input line: {"i":same i,"en":"close, faithful translation of this Japanese line, as literal as readable English allows, adding and dropping nothing","rom":"Hepburn romaji of the whole line","words":[{"w":"word exactly as written in ja","k":"hiragana reading","r":"romaji","m":"short meaning in this context","lv":"likely JLPT level or empty"}]}. Words in order of appearance, including every particle and ending, without punctuation.\n'+JSON.stringify(part.map((l,n)=>({i:n,ja:l.ja})))}],{responseMimeType:'application/json'});
+      let got=0;
+      for(const x of JSON.parse(out)){
+        const l=part[x.i];if(!l||!x.en)continue;
+        l.en=x.en;l.rom=x.rom;l.words=(x.words||[]).filter(p=>p.w&&l.ja.includes(p.w));l.g=1;got++;
+      }
+      if(!got)throw new Error('No usable reply.');
+      saveLines(id,[...L]);
+    }
+    alert('Episode ready.');
+  }catch(e){alert('Stopped: '+e.message+' Finished lines are saved. Tap the button again to continue.')}
+  b.disabled=false;b.textContent='Add English + words';
+};
+$('#sync').onclick=()=>{
+  const L=lines(),id=vid;
+  if(!L.length||!player?.getCurrentTime)return alert('Load the video and subtitles first.');
+  player.pauseVideo?.();
+  const now=player.getCurrentTime(),s=$('#sheet');
+  s.hidden=false;
+  s.innerHTML='<div style="position:sticky;top:0;background:var(--card);padding:8px 0"><b>Which line is starting now?</b> <button data-a="close">Cancel</button></div>'+L.map((l,n)=>`<button class="s card" data-n="${n}" style="display:block;width:100%;text-align:left">${esc(l.ja)}<br><span class="en">${esc(l.en)}</span></button>`).join('');
+  s.querySelector(`[data-n="${Math.max(0,last)}"]`)?.scrollIntoView({block:'center'});
+  s.querySelectorAll('[data-n]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    const d=now-L[b.dataset.n].t,move=l=>({...l,t:l.t+d,...(l.end!=null&&{end:l.end+d})}),v=videos[id];
+    if(v.en)v.en=v.en.map(move);
+    saveLines(id,v.lines.map(move));s.hidden=true;
+  });
+};
+const MT=`
+import {pipeline} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0';
+let pipe;
+const ask=async ja=>(await pipe([{role:'system',content:'Translate to English.'},{role:'user',content:ja}],{max_new_tokens:128,do_sample:false}))[0].generated_text.at(-1).content.trim();
+const load=async device=>{
+  pipe=await pipeline('text-generation','onnx-community/LFM2-350M-ENJP-MT-ONNX',{device,dtype:'q4',progress_callback:p=>{if(p.status==='progress')postMessage({note:'Downloading translator '+Math.round(p.progress)+'%'})}});
+  await ask('こんにちは');
+};
+onmessage=async e=>{
+  try{
+    try{await load(navigator.gpu?'webgpu':'wasm')}catch(x){if(!navigator.gpu)throw x;await load('wasm')}
+    for(let i=0;i<e.data.length;i++)postMessage({i,en:await ask(e.data[i])});
+    postMessage({done:true});
+  }catch(x){postMessage({error:String(x.message||x)})}
+};`;
+$('#local').onclick=()=>{
+  const id=vid,b=$('#local'),label=b.textContent;
+  if(!lines().length)return alert('Add the Japanese subtitle file first.');
+  if($('#enrich').disabled)return alert('Wait for the furigana message first, then tap again.');
+  const L=lines().map(l=>({...l})),todo=L.filter(l=>!l.en);
+  if(!todo.length)return alert('Every line already has English.');
+  const url=URL.createObjectURL(new Blob([MT],{type:'text/javascript'})),w=new Worker(url,{type:'module'});
+  let n=0;
+  const stop=msg=>{w.terminate();URL.revokeObjectURL(url);saveLines(id,[...L]);b.disabled=false;b.textContent=label;alert(msg)};
+  b.disabled=true;b.textContent='Loading translator…';
+  w.onmessage=({data:d})=>{
+    if(d.note)b.textContent=d.note;
+    else if(d.error)stop('Translator stopped: '+d.error);
+    else if(d.done)stop('English added.');
+    else{todo[d.i].en=d.en;b.textContent=`Translating ${++n}/${todo.length}`;if(n%10===0)saveLines(id,[...L])}
+  };
+  w.onerror=()=>stop('The translator could not start on this phone.');
+  w.postMessage(todo.map(l=>l.ja));
+};
+let sheetRun=0;
 function list(){
   $('#words').innerHTML=(words.length?'<button data-a="review">Review flashcards</button>':'')+(words.map((x,i)=>`<div class="card" data-i="${i}"><span class="ja">${esc(x.w)}</span><div class="en">${esc((x.def||'').split('\n')[0])}</div></div>`).join('')||'<div class="card">No saved words yet. Tap a word in a subtitle to save it.</div>');
 }
